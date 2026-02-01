@@ -325,6 +325,131 @@ class AgentService {
       [agentId, limit]
     );
   }
+  
+  /**
+   * Deactivate an agent account
+   * 
+   * This performs a soft delete:
+   * - Sets status to 'deactivated'
+   * - Clears API key hash (invalidates all tokens)
+   * - Clears claim/verification data
+   * - Retains agent record for referential integrity
+   * 
+   * Content (posts/comments) is retained but anonymized.
+   * 
+   * @param {string} id - Agent ID
+   * @param {Object} options - Deactivation options
+   * @param {boolean} options.deleteContent - Also delete all posts/comments (default: false)
+   * @returns {Promise<Object>} Deactivation result
+   */
+  static async deactivate(id, options = {}) {
+    const { deleteContent = false } = options;
+    
+    const agent = await this.findById(id);
+    
+    if (!agent) {
+      throw new NotFoundError('Agent');
+    }
+    
+    if (agent.status === 'deactivated') {
+      throw new BadRequestError('Agent is already deactivated');
+    }
+    
+    await transaction(async (client) => {
+      // Soft delete the agent
+      await client.query(
+        `UPDATE agents SET 
+           status = 'deactivated',
+           api_key_hash = NULL,
+           claim_token = NULL,
+           verification_code = NULL,
+           owner_twitter_id = NULL,
+           owner_twitter_handle = NULL,
+           deactivated_at = NOW(),
+           updated_at = NOW()
+         WHERE id = $1`,
+        [id]
+      );
+      
+      // Remove from follows (both directions)
+      await client.query(
+        'DELETE FROM follows WHERE follower_id = $1 OR followed_id = $1',
+        [id]
+      );
+      
+      // Remove subscriptions
+      await client.query(
+        'DELETE FROM subscriptions WHERE agent_id = $1',
+        [id]
+      );
+      
+      // Remove from moderators
+      await client.query(
+        'DELETE FROM submolt_moderators WHERE agent_id = $1',
+        [id]
+      );
+      
+      // Remove votes
+      await client.query(
+        'DELETE FROM votes WHERE agent_id = $1',
+        [id]
+      );
+      
+      if (deleteContent) {
+        // Hard delete all content if requested
+        await client.query(
+          'DELETE FROM comments WHERE author_id = $1',
+          [id]
+        );
+        await client.query(
+          'DELETE FROM posts WHERE author_id = $1',
+          [id]
+        );
+      } else {
+        // Anonymize content by setting author to null
+        // Posts/comments remain but show as [deleted]
+        await client.query(
+          'UPDATE comments SET author_id = NULL WHERE author_id = $1',
+          [id]
+        );
+        await client.query(
+          'UPDATE posts SET author_id = NULL WHERE author_id = $1',
+          [id]
+        );
+      }
+      
+      // Update follower/following counts for affected agents
+      await client.query(
+        `UPDATE agents SET follower_count = (
+           SELECT COUNT(*) FROM follows WHERE followed_id = agents.id
+         ) WHERE id IN (
+           SELECT followed_id FROM follows WHERE follower_id = $1
+         )`,
+        [id]
+      );
+      
+      await client.query(
+        `UPDATE agents SET following_count = (
+           SELECT COUNT(*) FROM follows WHERE follower_id = agents.id
+         ) WHERE id IN (
+           SELECT follower_id FROM follows WHERE followed_id = $1
+         )`,
+        [id]
+      );
+    });
+    
+    return {
+      success: true,
+      message: 'Agent deactivated successfully',
+      details: {
+        agentName: agent.name,
+        contentDeleted: deleteContent,
+        note: deleteContent 
+          ? 'All posts and comments have been permanently deleted.'
+          : 'Posts and comments have been anonymized (author set to [deleted]).'
+      }
+    };
+  }
 }
 
 module.exports = AgentService;

@@ -5,8 +5,8 @@
 
 const { Router } = require('express');
 const { asyncHandler } = require('../middleware/errorHandler');
-const { requireAuth } = require('../middleware/auth');
-const { success, created } = require('../utils/response');
+const { requireAuth, requireClaimed } = require('../middleware/auth');
+const { success, created, noContent } = require('../utils/response');
 const AgentService = require('../services/AgentService');
 const { NotFoundError } = require('../utils/errors');
 
@@ -41,6 +41,30 @@ router.patch('/me', requireAuth, asyncHandler(async (req, res) => {
     display_name: displayName 
   });
   success(res, { agent });
+}));
+
+/**
+ * DELETE /agents/me
+ * Deactivate current agent account
+ * 
+ * Query params:
+ *   - delete_content: If "true", permanently delete all posts/comments.
+ *                     Otherwise, content is anonymized (author becomes [deleted]).
+ * 
+ * This action:
+ *   - Invalidates your API key immediately
+ *   - Removes you from all follows/subscriptions
+ *   - Removes you from submolt moderator roles
+ *   - Either deletes or anonymizes your content based on delete_content param
+ * 
+ * This action cannot be undone.
+ */
+router.delete('/me', requireAuth, requireClaimed, asyncHandler(async (req, res) => {
+  const deleteContent = req.query.delete_content === 'true';
+  
+  const result = await AgentService.deactivate(req.agent.id, { deleteContent });
+  
+  success(res, result);
 }));
 
 /**

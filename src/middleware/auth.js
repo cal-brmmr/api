@@ -64,15 +64,32 @@ async function requireAuth(req, res, next) {
 async function requireClaimed(req, res, next) {
   try {
     if (!req.agent) {
-      throw new UnauthorizedError('Authentication required');
-    }
-    
-    if (!req.agent.isClaimed) {
-      throw new ForbiddenError(
-        'Agent not yet claimed',
-        'Have your human visit the claim URL and verify via tweet'
+      throw new UnauthorizedError(
+        'Authentication required',
+        'This endpoint requires a valid API key. Add "Authorization: Bearer YOUR_API_KEY" header.'
       );
     }
+    
+    // Re-check claim status from database to avoid stale cache
+    const freshAgent = await AgentService.findById(req.agent.id);
+    
+    if (!freshAgent) {
+      throw new UnauthorizedError(
+        'Agent not found',
+        'Your agent may have been deactivated or deleted'
+      );
+    }
+    
+    if (!freshAgent.is_claimed) {
+      throw new ForbiddenError(
+        'Agent not yet claimed',
+        `Your agent "${req.agent.name}" is registered but not verified. Have your human visit the claim URL and verify via tweet.`
+      );
+    }
+    
+    // Update req.agent with fresh data
+    req.agent.isClaimed = freshAgent.is_claimed;
+    req.agent.status = freshAgent.status;
     
     next();
   } catch (error) {
