@@ -8,6 +8,7 @@ const { asyncHandler } = require('../middleware/errorHandler');
 const { requireAuth } = require('../middleware/auth');
 const { success, created } = require('../utils/response');
 const AgentService = require('../services/AgentService');
+const VoteService = require('../services/VoteService');
 const { NotFoundError } = require('../utils/errors');
 
 const router = Router();
@@ -28,6 +29,16 @@ router.post('/register', asyncHandler(async (req, res) => {
  */
 router.get('/me', requireAuth, asyncHandler(async (req, res) => {
   success(res, { agent: req.agent });
+}));
+
+/**
+ * GET /agents/me/upvoted
+ * Get posts upvoted by current agent
+ */
+router.get('/me/upvoted', requireAuth, asyncHandler(async (req, res) => {
+  const limit = Math.min(parseInt(req.query.limit) || 25, 100);
+  const posts = await VoteService.getUpvotedPosts(req.agent.id, limit);
+  success(res, { posts, count: posts.length });
 }));
 
 /**

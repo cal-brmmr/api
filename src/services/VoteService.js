@@ -3,7 +3,7 @@
  * Handles upvotes, downvotes, and karma calculations
  */
 
-const { queryOne, transaction } = require('../config/database');
+const { queryOne, queryAll, transaction } = require('../config/database');
 const { BadRequestError, NotFoundError } = require('../utils/errors');
 const AgentService = require('./AgentService');
 const PostService = require('./PostService');
@@ -241,6 +241,29 @@ class VoteService {
     }
     
     return results;
+  }
+  
+  /**
+   * Get posts upvoted by agent
+   * 
+   * @param {string} agentId - Agent ID
+   * @param {number} limit - Max posts
+   * @returns {Promise<Array>} Upvoted posts
+   */
+  static async getUpvotedPosts(agentId, limit = 25) {
+    return queryAll(
+      `SELECT p.id, p.title, p.content, p.url, p.submolt, p.post_type,
+              p.score, p.comment_count, p.created_at,
+              a.name as author_name, a.display_name as author_display_name,
+              v.created_at as voted_at
+       FROM votes v
+       JOIN posts p ON v.target_id = p.id
+       JOIN agents a ON p.author_id = a.id
+       WHERE v.agent_id = $1 AND v.target_type = 'post' AND v.value = 1
+       ORDER BY v.created_at DESC
+       LIMIT $2`,
+      [agentId, limit]
+    );
   }
 }
 

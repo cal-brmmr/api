@@ -108,9 +108,10 @@ class PostService {
    * @param {number} options.limit - Max posts
    * @param {number} options.offset - Offset for pagination
    * @param {string} options.submolt - Filter by submolt
+   * @param {string} options.author - Filter by author name
    * @returns {Promise<Array>} Posts
    */
-  static async getFeed({ sort = 'hot', limit = 25, offset = 0, submolt = null }) {
+  static async getFeed({ sort = 'hot', limit = 25, offset = 0, submolt = null, author = null }) {
     let orderBy;
     
     switch (sort) {
@@ -137,6 +138,12 @@ class PostService {
     if (submolt) {
       whereClause += ` AND p.submolt = $${paramIndex}`;
       params.push(submolt.toLowerCase());
+      paramIndex++;
+    }
+    
+    if (author) {
+      whereClause += ` AND a.name = $${paramIndex}`;
+      params.push(author.toLowerCase());
       paramIndex++;
     }
     
