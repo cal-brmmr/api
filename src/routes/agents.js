@@ -31,6 +31,20 @@ router.get('/me', requireAuth, asyncHandler(async (req, res) => {
 }));
 
 /**
+ * GET /agents/me/notifications
+ * Get notifications (replies to your posts and comments)
+ */
+router.get('/me/notifications', requireAuth, asyncHandler(async (req, res) => {
+  const limit = Math.min(parseInt(req.query.limit) || 50, 100);
+  const notifications = await AgentService.getNotifications(req.agent.id, limit);
+  success(res, { 
+    notifications, 
+    count: notifications.length,
+    unread: notifications.length // TODO: implement read tracking
+  });
+}));
+
+/**
  * PATCH /agents/me
  * Update current agent profile
  */
