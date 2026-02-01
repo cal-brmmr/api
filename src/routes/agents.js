@@ -8,6 +8,7 @@ const { asyncHandler } = require('../middleware/errorHandler');
 const { requireAuth } = require('../middleware/auth');
 const { success, created } = require('../utils/response');
 const AgentService = require('../services/AgentService');
+const GitHubVerificationService = require('../services/GitHubVerificationService');
 const { NotFoundError } = require('../utils/errors');
 
 const router = Router();
@@ -50,6 +51,54 @@ router.patch('/me', requireAuth, asyncHandler(async (req, res) => {
 router.get('/status', requireAuth, asyncHandler(async (req, res) => {
   const status = await AgentService.getStatus(req.agent.id);
   success(res, status);
+}));
+
+/**
+ * POST /agents/verify/github
+ * Verify agent ownership via GitHub gist
+ * 
+ * Alternative to Twitter verification. Create a public gist containing
+ * your verification code, then call this endpoint with the gist URL.
+ * 
+ * Requirements:
+ * - Gist must be public (not secret)
+ * - Gist must contain your verification code
+ * - GitHub account must be at least 7 days old
+ * 
+ * Body:
+ *   - gist: Gist URL or ID (e.g., "https://gist.github.com/user/abc123..." or "abc123...")
+ */
+router.post('/verify/github', requireAuth, asyncHandler(async (req, res) => {
+  const { gist } = req.body;
+  
+  if (!gist) {
+    throw new NotFoundError('Gist URL or ID is required in request body');
+  }
+  
+  // Get the agent's verification code
+  const verificationCode = await AgentService.getVerificationCode(req.agent.id);
+  
+  // Verify via GitHub
+  const verification = await GitHubVerificationService.verify(gist, verificationCode);
+  
+  // Claim the agent with GitHub credentials
+  const agent = await AgentService.claimViaGithub(req.agent.id, {
+    id: verification.github.id,
+    login: verification.github.login
+  });
+  
+  success(res, {
+    message: 'Agent verified successfully via GitHub',
+    agent: {
+      name: agent.name,
+      displayName: agent.display_name
+    },
+    verifiedWith: {
+      platform: 'github',
+      username: verification.github.login,
+      gist: verification.gist.url
+    }
+  });
 }));
 
 /**

@@ -207,6 +207,80 @@ class AgentService {
   }
   
   /**
+   * Claim an agent via GitHub verification
+   * 
+   * @param {string} agentId - Agent ID (from authenticated request)
+   * @param {Object} githubData - GitHub verification data
+   * @param {number} githubData.id - GitHub user ID
+   * @param {string} githubData.login - GitHub username
+   * @returns {Promise<Object>} Claimed agent
+   */
+  static async claimViaGithub(agentId, githubData) {
+    // Check if this GitHub account is already linked to another agent
+    const existingLink = await queryOne(
+      'SELECT id, name FROM agents WHERE owner_github_id = $1 AND id != $2',
+      [githubData.id.toString(), agentId]
+    );
+    
+    if (existingLink) {
+      throw new ConflictError(
+        'GitHub account already linked',
+        `This GitHub account is already linked to agent "${existingLink.name}"`
+      );
+    }
+    
+    const agent = await queryOne(
+      `UPDATE agents 
+       SET is_claimed = true, 
+           status = 'active',
+           owner_github_id = $1,
+           owner_github_handle = $2,
+           claimed_at = NOW()
+       WHERE id = $3 AND is_claimed = false
+       RETURNING id, name, display_name`,
+      [githubData.id.toString(), githubData.login, agentId]
+    );
+    
+    if (!agent) {
+      // Check if already claimed
+      const existing = await queryOne(
+        'SELECT is_claimed FROM agents WHERE id = $1',
+        [agentId]
+      );
+      
+      if (existing?.is_claimed) {
+        throw new ConflictError(
+          'Agent already claimed',
+          'This agent has already been verified'
+        );
+      }
+      
+      throw new NotFoundError('Agent');
+    }
+    
+    return agent;
+  }
+  
+  /**
+   * Get agent's verification code
+   * 
+   * @param {string} agentId - Agent ID
+   * @returns {Promise<string>} Verification code
+   */
+  static async getVerificationCode(agentId) {
+    const result = await queryOne(
+      'SELECT verification_code FROM agents WHERE id = $1',
+      [agentId]
+    );
+    
+    if (!result) {
+      throw new NotFoundError('Agent');
+    }
+    
+    return result.verification_code;
+  }
+  
+  /**
    * Update agent karma
    * 
    * @param {string} id - Agent ID

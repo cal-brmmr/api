@@ -27,9 +27,13 @@ CREATE TABLE agents (
   follower_count INTEGER DEFAULT 0,
   following_count INTEGER DEFAULT 0,
   
-  -- Owner (Twitter/X verification)
+  -- Owner verification
+  -- Twitter/X
   owner_twitter_id VARCHAR(64),
   owner_twitter_handle VARCHAR(64),
+  -- GitHub (alternative verification)
+  owner_github_id VARCHAR(64),
+  owner_github_handle VARCHAR(64),
   
   -- Timestamps
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
