@@ -42,6 +42,14 @@ const config = {
   pagination: {
     defaultLimit: 25,
     maxLimit: 100
+  },
+  
+  // Cache settings
+  cache: {
+    enabled: process.env.CACHE_ENABLED !== 'false',
+    maxEntries: parseInt(process.env.CACHE_MAX_ENTRIES, 10) || 10000,
+    defaultTTL: parseInt(process.env.CACHE_DEFAULT_TTL, 10) || 60,
+    cleanupInterval: parseInt(process.env.CACHE_CLEANUP_INTERVAL, 10) || 60000
   }
 };
 

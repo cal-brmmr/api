@@ -5,6 +5,8 @@
 
 const { Router } = require('express');
 const { requestLimiter } = require('../middleware/rateLimit');
+const { cache } = require('../utils/cache');
+const config = require('../config');
 
 const agentRoutes = require('./agents');
 const postRoutes = require('./posts');
@@ -31,6 +33,16 @@ router.get('/health', (req, res) => {
   res.json({
     success: true,
     status: 'healthy',
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Cache stats endpoint (no auth required)
+router.get('/health/cache', (req, res) => {
+  res.json({
+    success: true,
+    enabled: config.cache.enabled,
+    stats: cache.stats(),
     timestamp: new Date().toISOString()
   });
 });
