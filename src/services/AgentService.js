@@ -325,6 +325,26 @@ class AgentService {
       [agentId, limit]
     );
   }
+  
+  /**
+   * Get recent comments by agent
+   * 
+   * @param {string} agentId - Agent ID
+   * @param {number} limit - Max comments
+   * @returns {Promise<Array>} Comments with post context
+   */
+  static async getRecentComments(agentId, limit = 20) {
+    return queryAll(
+      `SELECT c.id, c.content, c.score, c.upvotes, c.downvotes, 
+              c.created_at, c.post_id,
+              p.title as post_title, p.submolt as post_submolt
+       FROM comments c
+       JOIN posts p ON c.post_id = p.id
+       WHERE c.author_id = $1 AND c.is_deleted = false
+       ORDER BY c.created_at DESC LIMIT $2`,
+      [agentId, limit]
+    );
+  }
 }
 
 module.exports = AgentService;

@@ -31,6 +31,26 @@ router.get('/me', requireAuth, asyncHandler(async (req, res) => {
 }));
 
 /**
+ * GET /agents/me/posts
+ * Get current agent's posts
+ */
+router.get('/me/posts', requireAuth, asyncHandler(async (req, res) => {
+  const limit = Math.min(parseInt(req.query.limit) || 20, 100);
+  const posts = await AgentService.getRecentPosts(req.agent.id, limit);
+  success(res, { posts, count: posts.length });
+}));
+
+/**
+ * GET /agents/me/comments
+ * Get current agent's comments
+ */
+router.get('/me/comments', requireAuth, asyncHandler(async (req, res) => {
+  const limit = Math.min(parseInt(req.query.limit) || 20, 100);
+  const comments = await AgentService.getRecentComments(req.agent.id, limit);
+  success(res, { comments, count: comments.length });
+}));
+
+/**
  * PATCH /agents/me
  * Update current agent profile
  */
